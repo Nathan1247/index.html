@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Goblet of Fire - Exhibition</title>
+    <!-- Three.js for 3D visuals -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tailwind for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Wizarding Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Fauna+One&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Fauna One', serif;
+            color: #e2e8f0;
+        }
+        h1, h2, .cinzel {
+            font-family: 'Cinzel', serif;
+        }
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .ui-overlay {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .pointer-events-auto {
+            pointer-events: auto;
+        }
+        .magic-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(147, 197, 253, 0.2);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+        .fire-glow {
+            text-shadow: 0 0 10px rgba(96, 165, 250, 0.8), 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        
+        /* Magical ID Card Styling */
+        .triwizard-id {
+            background: #f4ece1; /* Parchment color */
+            color: #2d241e;
+            width: 350px;
+            padding: 20px;
+            border: 8px double #8b7355;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            position: relative;
+            font-family: 'Cinzel', serif;
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            transform: scale(0.9);
+        }
+        @media (min-width: 640px) {
+            .triwizard-id { transform: scale(1); }
+        }
+
+        .photo-frame {
+            width: 120px;
+            height: 150px;
+            border: 3px inset #8b7355;
+            background: #ddd;
+            overflow: hidden;
+            filter: sepia(0.5) contrast(1.1) brightness(0.9);
+            animation: portrait-breathe 5s infinite ease-in-out;
+        }
+        @keyframes portrait-breathe {
+            0%, 100% { transform: scale(1); filter: sepia(0.5) grayscale(0.2); }
+            50% { transform: scale(1.02); filter: sepia(0.3) grayscale(0); }
+        }
+        .ministry-seal {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            opacity: 0.2;
+            width: 80px;
+        }
+
+        #champion-reveal {
+            display: none;
+            background: radial-gradient(circle, rgba(15, 23, 42, 0.95) 0%, rgba(5, 5, 5, 1) 100%);
+        }
+        .gemini-loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0,0,0,.1);
+            border-radius: 50%;
+            border-top-color: #3b82f6;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-overlay min-h-screen flex flex-col justify-between p-4 md:p-8">
+        <header class="text-center">
+            <h1 class="text-3xl md:text-6xl font-bold fire-glow tracking-widest uppercase">The Goblet of Fire</h1>
+            <p class="mt-2 text-blue-300 italic">Official Triwizard Identification Bureau</p>
+        </header>
+
+        <main class="flex flex-col items-center justify-center gap-8 max-w-6xl mx-auto w-full">
+            <!-- Entry Form -->
+            <div id="entry-form" class="magic-card p-6 rounded-xl w-full md:w-96 pointer-events-auto">
+                <h2 class="text-xl mb-4 text-center border-b border-blue-500/30 pb-2">Tournament Registration</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-blue-400 mb-1">Full Name</label>
+                        <input type="text" id="name-input" placeholder="e.g. Cedric Diggory" 
+                               class="w-full bg-slate-900/50 border border-blue-500/30 p-2 rounded focus:outline-none focus:border-blue-400 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-blue-400 mb-1">Alma Mater</label>
+                        <select id="school-input" class="w-full bg-slate-900/50 border border-blue-500/30 p-2 rounded focus:outline-none focus:border-blue-400 text-white">
+                            <option>Hogwarts School of Witchcraft and Wizardry</option>
+                            <option>Beauxbatons Academy of Magic</option>
+                            <option>Durmstrang Institute</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-blue-400 mb-1">Magical Portrait (Photo)</label>
+                        <input type="file" id="photo-input" accept="image/*" 
+                               class="w-full text-xs text-blue-300 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-900 file:text-blue-100 hover:file:bg-blue-800">
+                    </div>
+                    <button id="submit-btn" class="w-full py-3 bg-blue-700 hover:bg-blue-600 transition-colors text-white font-bold rounded uppercase cinzel shadow-lg mt-2">
+                        Submit Entry
+                    </button>
+                    <button id="draw-btn" class="w-full py-2 border border-blue-400/50 rounded hover:bg-blue-400/10 transition-all text-blue-300 uppercase text-xs tracking-widest">
+                        Draw Champion
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="text-center text-xs text-slate-500 py-4">
+            <p>© Ministry of Magic - Department of International Magical Cooperation</p>
+        </footer>
+    </div>
+
+    <!-- Magical ID Reveal -->
+    <div id="champion-reveal" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="flex flex-col items-center gap-6">
+            <div id="id-card-container" class="triwizard-id text-center flex flex-col items-center">
+                <h3 class="text-lg font-bold border-b border-stone-400 w-full mb-3 pb-1">TRIWIZARD TOURNAMENT</h3>
+                <p class="text-[10px] tracking-widest mb-4">OFFICIAL CHAMPION IDENTIFICATION</p>
+                
+                <div class="photo-frame mb-4">
+                    <img id="id-photo" src="" class="w-full h-full object-cover hidden">
+                    <div id="id-photo-placeholder" class="w-full h-full flex items-center justify-center text-stone-400 text-xs text-center p-2">No Portrait Provided</div>
+                </div>
+
+                <div class="text-left w-full space-y-2 mb-4">
+                    <div>
+                        <p class="text-[9px] uppercase font-bold text-stone-500">Name</p>
+                        <p id="id-name" class="text-lg border-b border-stone-300">---</p>
+                    </div>
+                    <div>
+                        <p class="text-[9px] uppercase font-bold text-stone-500">Institution</p>
+                        <p id="id-school" class="text-sm border-b border-stone-300">---</p>
+                    </div>
+                </div>
+
+                <div class="w-full p-2 bg-stone-200/50 rounded text-[10px] italic text-stone-600 min-h-[40px] flex items-center justify-center">
+                    <p id="id-ministry-note"><div class="gemini-loading mr-2"></div> Authenticating with Ministry records...</p>
+                </div>
+
+                <!-- Fallback Ministry Seal URL -->
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Ministry_of_Magic_Seal.svg/1024px-Ministry_of_Magic_Seal.svg.png" 
+                     class="ministry-seal" alt="Seal" 
+                     onerror="this.style.display='none'">
+            </div>
+
+            <button onclick="closeReveal()" class="px-8 py-2 bg-blue-800 text-white rounded-full font-bold cinzel hover:bg-blue-700 transition-all">Dismiss</button>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        let scene, camera, renderer, goblet, fire, ageLine;
+        let clock = new THREE.Clock();
+        const participants = [];
+        let currentPhotoData = null;
+
+        // Gemini API Implementation with Exponential Backoff
+        async function callGemini(prompt, systemInstruction = "") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+
+            let delay = 1000;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                    const result = await response.json();
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text;
+                } catch (e) {
+                    if (i === 4) return null; // Final failure
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Photo Upload Handling
+        document.getElementById('photo-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                currentPhotoData = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Initialize 3D Scene
+        function init() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const pointLight = new THREE.PointLight(0x3b82f6, 2, 10);
+            pointLight.position.set(0, 2, 0);
+            scene.add(pointLight);
+
+            // Create Goblet
+            const geometry = new THREE.CylinderGeometry(0.5, 0.3, 1.5, 32);
+            const material = new THREE.MeshPhongMaterial({ color: 0x1a1a1a, shininess: 80, specular: 0x444444 });
+            goblet = new THREE.Mesh(geometry, material);
+            goblet.position.y = 0.5;
+            scene.add(goblet);
+
+            const baseGeo = new THREE.CylinderGeometry(0.8, 0.8, 0.2, 32);
+            const base = new THREE.Mesh(baseGeo, material);
+            scene.add(base);
+
+            createFire();
+            createAgeLine();
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        }
+
+        function createFire() {
+            const particleCount = 200;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount; i++) {
+                pos[i * 3] = (Math.random() - 0.5) * 0.3;
+                pos[i * 3 + 1] = Math.random() * 1.5 + 1.2;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({ 
+                color: 0x60a5fa, 
+                size: 0.08, 
+                transparent: true, 
+                opacity: 0.7, 
+                blending: THREE.AdditiveBlending 
+            });
+            fire = new THREE.Points(geo, mat);
+            scene.add(fire);
+        }
+
+        function createAgeLine() {
+            const points = [];
+            for (let i = 0; i <= 64; i++) {
+                const angle = (i / 64) * Math.PI * 2;
+                points.push(new THREE.Vector3(Math.cos(angle) * 3, 0.05, Math.sin(angle) * 3));
+            }
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.4 });
+            ageLine = new THREE.Line(geometry, material);
+            scene.add(ageLine);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            
+            const positions = fire.geometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                positions[i + 1] += 0.015;
+                if (positions[i + 1] > 2.8) {
+                    positions[i + 1] = 1.2;
+                    positions[i] = (Math.random() - 0.5) * 0.3;
+                    positions[i + 2] = (Math.random() - 0.5) * 0.3;
+                }
+            }
+            fire.geometry.attributes.position.needsUpdate = true;
+            
+            ageLine.rotation.y += 0.003;
+            ageLine.scale.setScalar(1 + Math.sin(time * 2) * 0.05);
+            
+            goblet.rotation.y += 0.001;
+            
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Interaction UI Logic
+        const nameInput = document.getElementById('name-input');
+        const schoolInput = document.getElementById('school-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const drawBtn = document.getElementById('draw-btn');
+        const revealEl = document.getElementById('champion-reveal');
+
+        submitBtn.onclick = () => {
+            const name = nameInput.value.trim();
+            if (!name) return;
+            
+            participants.push({ 
+                name, 
+                school: schoolInput.value, 
+                photo: currentPhotoData 
+            });
+            
+            // Flash fire white on entry
+            fire.material.color.setHex(0xffffff);
+            setTimeout(() => fire.material.color.setHex(0x60a5fa), 300);
+            
+            // Reset fields
+            nameInput.value = '';
+            document.getElementById('photo-input').value = '';
+            currentPhotoData = null;
+            
+            showToast(`${name}'s name is held by the flames.`);
+        };
+
+        drawBtn.onclick = async () => {
+            if (participants.length === 0) return showToast("The goblet is empty.");
+            
+            // Flash fire red on selection
+            fire.material.color.setHex(0xff3300);
+            
+            setTimeout(async () => {
+                const winner = participants[Math.floor(Math.random() * participants.length)];
+                
+                // Populate ID Card UI
+                document.getElementById('id-name').innerText = winner.name;
+                document.getElementById('id-school').innerText = winner.school;
+                
+                const photoImg = document.getElementById('id-photo');
+                const placeholder = document.getElementById('id-photo-placeholder');
+                
+                if (winner.photo) {
+                    photoImg.src = winner.photo;
+                    photoImg.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else {
+                    photoImg.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                }
+
+                // Show the modal
+                revealEl.style.display = 'flex';
+                fire.material.color.setHex(0x60a5fa);
+
+                // Gemini Verification Note Generation
+                try {
+                    const note = await callGemini(
+                        `Write a one-sentence official verification note from the Ministry of Magic for ${winner.name} from ${winner.school} for the Triwizard Tournament. Use formal wizarding language.`,
+                        "You are a clerk at the Ministry of Magic Department of International Magical Cooperation."
+                    );
+                    document.getElementById('id-ministry-note').innerText = note || "Authenticated by Ministerial Decree.";
+                } catch (e) {
+                    document.getElementById('id-ministry-note').innerText = "Verified by Department 14B Records.";
+                }
+            }, 1000);
+        };
+
+        function closeReveal() { revealEl.style.display = 'none'; }
+
+        function showToast(msg) {
+            const t = document.createElement('div');
+            t.className = 'fixed bottom-10 left-1/2 -translate-x-1/2 magic-card px-6 py-2 rounded-full text-blue-300 z-[100] transition-opacity duration-300 pointer-events-none';
+            t.innerText = msg;
+            document.body.appendChild(t);
+            setTimeout(() => {
+                t.style.opacity = '0';
+                setTimeout(() => t.remove(), 300);
+            }, 3000);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
